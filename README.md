@@ -6,8 +6,7 @@ A small, runnable example of managing a Wix site's **contacts** (list, add, edit
 - **The API key stays on the server.** The browser page never sees it.
 - **One command to run:** `python3 server.py`
 
-<!-- Screenshot: add docs/screenshot.png -->
-
+![Dashboard screenshot](screenshot.png)
 ---
 
 ## How it works
