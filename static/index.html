@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wix Contacts Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1f2430; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #116dff; --accent-dark: #0b55cc;
+    --danger: #d92d20; --ok: #127a3c; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 18px 32px;
+           display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 1100px; margin: 24px auto; padding: 0 24px; }
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+  .toolbar input { flex: 1; }
+  input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+          font: inherit; background: #fff; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  input:disabled { background: #f3f4f6; color: var(--muted); }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer;
+           background: var(--accent); color: #fff; font-weight: 600; white-space: nowrap; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: #fff; color: var(--text); border: 1px solid var(--line); }
+  button.secondary:hover { background: #f3f4f6; }
+  button.danger { background: #fff; color: var(--danger); border: 1px solid #f3c4c0; }
+  button.danger:hover { background: #fdecea; }
+  button.danger-solid { background: var(--danger); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: #fafafa; }
+  tr:last-child td { border-bottom: 0; }
+  td.actions { text-align: right; white-space: nowrap; }
+  td.actions button { padding: 6px 12px; margin-left: 6px; font-size: 13px; }
+  .name { font-weight: 600; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+           background: #eef4ff; color: var(--accent-dark); margin-left: 6px; vertical-align: 1px; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  .count { color: var(--muted); font-size: 13px; margin: 0 0 8px 2px; }
+  /* Modal */
+  .backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none;
+              align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 460px; padding: 24px;
+           box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .modal h2 { margin: 0 0 16px; font-size: 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .form-error { color: var(--danger); font-size: 13px; margin-top: 12px; min-height: 1em; }
+  /* Toast */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1f2430; color: #fff;
+           padding: 12px 18px; border-radius: 10px; font-size: 14px; display: none; max-width: 90vw; z-index: 20; }
+  #toast.error { background: var(--danger); }
+  #toast.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Contacts Dashboard</h1>
+    <p>Manage your Wix site's contacts &middot; powered by the Wix Contacts API (v5)</p>
+  </div>
+  <button id="addBtn">+ Add contact</button>
+</header>
+
+<main>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search by name, email, phone or company…" aria-label="Search contacts">
+    <button class="secondary" id="refreshBtn">Refresh</button>
+  </div>
+  <p class="count" id="count"></p>
+  <div class="card">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th></th></tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading contacts…</td></tr></tbody>
+    </table>
+  </div>
+</main>
+
+<!-- Add / edit form -->
+<div class="backdrop" id="formModal" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+  <form class="modal" id="contactForm" novalidate>
+    <h2 id="formTitle">Add contact</h2>
+    <div class="grid">
+      <div><label for="first">First name</label><input id="first" autocomplete="off"></div>
+      <div><label for="last">Last name</label><input id="last" autocomplete="off"></div>
+      <div class="full"><label for="email">Email</label><input id="email" type="email" autocomplete="off">
+        <div class="hint" id="emailHint"></div></div>
+      <div class="full"><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="off"></div>
+      <div class="full"><label for="company">Company</label><input id="company" autocomplete="off"></div>
+    </div>
+    <div class="form-error" id="formError"></div>
+    <div class="modal-actions">
+      <button type="button" class="secondary" data-close>Cancel</button>
+      <button type="submit" id="saveBtn">Save</button>
+    </div>
+  </form>
+</div>
+
+<!-- Delete confirmation -->
+<div class="backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal">
+    <h2 id="deleteTitle">Delete contact?</h2>
+    <p id="deleteText"></p>
+    <p class="muted" style="font-size:13px">Deleted contacts move to the Wix trash bin and can be restored for 90 days.</p>
+    <div class="modal-actions">
+      <button type="button" class="secondary" data-close>Cancel</button>
+      <button type="button" class="danger-solid" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+// ---------------------------------------------------------------------------
+// The page never talks to Wix directly - it calls our own server (/api/...),
+// which adds the secret API key. That keeps the key out of the browser.
+// ---------------------------------------------------------------------------
+let contacts = [];
+let editing = null;      // contact being edited, or null when adding
+let deleting = null;     // contact pending deletion
+
+const $ = (id) => document.getElementById(id);
+const FIELDS = ["first", "last", "email", "phone", "company"];
+
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// Contact data comes from site visitors, so always escape it before putting it in the page.
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function toast(message, isError = false) {
+  const el = $("toast");
+  el.textContent = message;
+  el.className = "show" + (isError ? " error" : "");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (el.className = ""), isError ? 6000 : 3000);
+}
+
+async function loadContacts() {
+  $("rows").innerHTML = '<tr><td colspan="5" class="empty">Loading contacts…</td></tr>';
+  try {
+    const data = await api("GET", "/api/contacts");
+    contacts = data.contacts;
+    render();
+  } catch (err) {
+    $("rows").innerHTML = `<tr><td colspan="5" class="empty">${esc(err.message)}</td></tr>`;
+    $("count").textContent = "";
+  }
+}
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const list = contacts.filter((c) =>
+    !q || FIELDS.some((f) => (c[f] || "").toLowerCase().includes(q)));
+  $("count").textContent = q
+    ? `${list.length} of ${contacts.length} contacts`
+    : `${contacts.length} contact${contacts.length === 1 ? "" : "s"}`;
+
+  if (!list.length) {
+    $("rows").innerHTML = `<tr><td colspan="5" class="empty">${
+      contacts.length ? "No contacts match your search." : "No contacts yet. Click “+ Add contact”."}</td></tr>`;
+    return;
+  }
+  $("rows").innerHTML = list.map((c) => {
+    // Fall back to the member's nickname (e.g. the site owner), as the Wix dashboard does.
+    const name = [c.first, c.last].filter(Boolean).join(" ")
+      || (c.nickname ? `<span class="muted">${esc(c.nickname)}</span>` : '<span class="muted">(no name)</span>');
+    const badge = c.role === "OWNER" ? '<span class="badge">Site owner</span>'
+                : c.isMember ? '<span class="badge">Member</span>' : "";
+    // Wix doesn't allow deleting the owner/contributors, and member contacts need the Members API.
+    const canDelete = !c.isMember;
+    return `<tr>
+      <td><span class="name">${c.first || c.last ? esc(name) : name}</span>${badge}</td>
+      <td>${esc(c.email) || '<span class="muted">—</span>'}</td>
+      <td>${esc(c.phone) || '<span class="muted">—</span>'}</td>
+      <td>${esc(c.company) || '<span class="muted">—</span>'}</td>
+      <td class="actions">
+        <button class="secondary" data-edit="${esc(c.id)}">Edit</button>
+        <button class="danger" data-delete="${esc(c.id)}" ${canDelete ? "" : "disabled title='Site members can’t be deleted from this dashboard'"}>Delete</button>
+      </td></tr>`;
+  }).join("");
+}
+
+// --- Add / edit -------------------------------------------------------------
+function openForm(contact) {
+  editing = contact;
+  $("formTitle").textContent = contact ? "Edit contact" : "Add contact";
+  FIELDS.forEach((f) => ($(f).value = contact ? contact[f] || "" : ""));
+  const lockEmail = !!(contact && contact.isMember);
+  $("email").disabled = lockEmail;
+  $("emailHint").textContent = lockEmail ? "This contact is a site member, so its email is managed by Wix Members." : "";
+  $("formError").textContent = "";
+  $("formModal").classList.add("open");
+  $("first").focus();
+}
+
+function closeModals() {
+  document.querySelectorAll(".backdrop").forEach((m) => m.classList.remove("open"));
+  editing = deleting = null;
+}
+
+$("contactForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = Object.fromEntries(FIELDS.map((f) => [f, $(f).value.trim()]));
+
+  // Basic checks before calling the API (Wix requires a name, email or phone).
+  if (!values.first && !values.last && !values.email && !values.phone) {
+    $("formError").textContent = "Enter at least a name, an email or a phone number.";
+    return;
+  }
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    $("formError").textContent = "That email address doesn't look valid.";
+    return;
+  }
+
+  let body;
+  if (editing) {
+    // Send only what changed. Name is sent as a pair so neither half is lost.
+    body = { revision: editing.revision };
+    if (values.first !== (editing.first || "") || values.last !== (editing.last || "")) {
+      body.first = values.first; body.last = values.last;
+    }
+    if (values.email !== (editing.email || "") && !editing.isMember) body.email = values.email;
+    if (values.phone !== (editing.phone || "")) body.phone = values.phone;
+    if (values.company !== (editing.company || "")) body.company = values.company;
+    if (Object.keys(body).length === 1) { closeModals(); toast("Nothing changed."); return; }
+  } else {
+    body = values;
+  }
+
+  $("saveBtn").disabled = true;
+  try {
+    if (editing) {
+      await api("PATCH", `/api/contacts/${encodeURIComponent(editing.id)}`, body);
+      toast("Contact updated.");
+    } else {
+      await api("POST", "/api/contacts", body);
+      toast("Contact added.");
+    }
+    closeModals();
+    await loadContacts();
+  } catch (err) {
+    $("formError").textContent = err.message;
+  } finally {
+    $("saveBtn").disabled = false;
+  }
+});
+
+// --- Delete -----------------------------------------------------------------
+function openDelete(contact) {
+  deleting = contact;
+  const label = [contact.first, contact.last].filter(Boolean).join(" ") || contact.email || contact.phone;
+  $("deleteText").textContent = `This will delete “${label}” from your Wix site's contacts.`;
+  $("deleteModal").classList.add("open");
+}
+
+$("confirmDeleteBtn").addEventListener("click", async () => {
+  if (!deleting) return;
+  const btn = $("confirmDeleteBtn");
+  btn.disabled = true;
+  try {
+    await api("DELETE", `/api/contacts/${encodeURIComponent(deleting.id)}`);
+    toast("Contact deleted.");
+    closeModals();
+    await loadContacts();
+  } catch (err) {
+    closeModals();
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// --- Wiring -----------------------------------------------------------------
+$("addBtn").addEventListener("click", () => openForm(null));
+$("refreshBtn").addEventListener("click", loadContacts);
+$("search").addEventListener("input", render);
+$("rows").addEventListener("click", (event) => {
+  const editId = event.target.dataset.edit;
+  const deleteId = event.target.dataset.delete;
+  if (editId) openForm(contacts.find((c) => c.id === editId));
+  if (deleteId) openDelete(contacts.find((c) => c.id === deleteId));
+});
+document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", closeModals));
+document.querySelectorAll(".backdrop").forEach((m) =>
+  m.addEventListener("click", (e) => { if (e.target === m) closeModals(); }));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModals(); });
+
+loadContacts();
+</script>
+</body>
+</html>
